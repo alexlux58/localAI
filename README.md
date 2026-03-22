@@ -37,6 +37,20 @@ Local AI stack for network, systems, security, DevOps, and coding on macOS (Appl
 - In Open WebUI: **Admin panel → Settings → Connections** (or **External APIs**) and ensure the Ollama URL is **`http://host.docker.internal:11434`** (this repo sets it via Docker; override only if you changed networking).
 - Restart Open WebUI after `./setup-models.sh`: `./stop.sh && ./start.sh`.
 
+## Keeping everything updated
+
+Your “AI” has **four** moving parts: **runtime**, **model files**, **chat UI**, and **knowledge**.
+
+| What | Why it matters | How to refresh |
+|------|----------------|----------------|
+| **Ollama** (app / CLI) | Bug fixes, Metal/backend improvements | macOS: update the **Ollama** app, or `brew upgrade ollama` if you use Homebrew. |
+| **Models** (weights) | New quantizations, fixes, or you change `Modelfile` | `ollama pull qwen3:8b` (and other tags you use) — **pull again** anytime to refresh that tag. After editing `Modelfile`, run `ollama create luxops -f Modelfile` again. Re-run `./setup-models.sh` if you want the full set re-pulled. |
+| **Open WebUI** | UI and RAG features | `./stop.sh` then `docker compose -f docker/docker-compose.yml pull` then `./start.sh` (run from this repo root so `.env` applies). |
+| **Knowledge** (RSS, CVEs, your docs) | “Fresh” answers from news + runbooks | `./scripts/kb-sync.sh` on a schedule (see [Auto-growing knowledge base](#auto-growing-knowledge-base-rss-cves-downloads)); re-upload or refresh **Knowledge** in Open WebUI when you add lots of files. |
+| **This repo + Continue** | Scripts and IDE config | `git pull` for LocalAI; update the **Continue** extension in Cursor/VS Code occasionally. |
+
+**Practical rhythm:** once a week or month — update Ollama, `docker compose pull` for Open WebUI, `ollama pull` on the models you care about, and let **kb-sync** (or a manual run) handle news/CVE snapshots.
+
 ## Scripts
 
 | Script | Purpose |
