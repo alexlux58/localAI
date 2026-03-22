@@ -1,0 +1,45 @@
+# LuxOps knowledge refresh — RSS feeds, NVD CVEs, and explicit downloads.
+# Edit freely. Re-run: ./scripts/kb-sync.sh
+
+settings:
+  output_root: knowledge/ingested
+  request_timeout_seconds: 90
+  max_download_bytes: 2500000
+  # Identify your automation politely (some feeds block generic bots).
+  user_agent: "LuxOps-KB-Ingest/1.0 (local research; +https://github.com/)"
+
+# RSS / Atom — tech, security, networking-oriented sources (respect each site’s terms).
+rss_feeds:
+  - id: krebs
+    url: "https://krebsonsecurity.com/feed/"
+    max_entries: 20
+  - id: bleepingcomputer
+    url: "https://www.bleepingcomputer.com/feed/"
+    max_entries: 20
+  - id: hackersnews
+    url: "https://feeds.feedburner.com/TheHackersNews"
+    max_entries: 20
+  - id: darkreading
+    url: "https://www.darkreading.com/rss.xml"
+    max_entries: 15
+  - id: talos
+    url: "https://blog.talosintelligence.com/rss/"
+    max_entries: 15
+  - id: hn
+    url: "https://news.ycombinator.com/rss"
+    max_entries: 30
+
+# NIST NVD — CVE summaries (API: https://nvd.nist.gov/developers/start-ups)
+# Set NVD_API_KEY in .env for higher rate limits (recommended).
+nvd:
+  enabled: true
+  hours_back: 72
+  results_per_page: 40
+
+# Direct downloads — raw GitHub, plain-text docs, JSON feeds you are allowed to mirror.
+# Subpath is under output_root (use .md / .txt / .yaml for best RAG results).
+url_downloads:
+  - url: "https://raw.githubusercontent.com/github/gitignore/main/Python.gitignore"
+    subpath: "refs/gitignore-python.txt"
+  - url: "https://www.ietf.org/rfc/rfc1918.txt"
+    subpath: "networking/rfc1918-private-addresses.txt"

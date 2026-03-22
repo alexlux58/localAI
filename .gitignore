@@ -2,7 +2,16 @@
 *.log
 venv/
 .venv/
+.venv-kb/
+knowledge/ingested/**
+!knowledge/ingested/.gitkeep
 __pycache__/
 *.pyc
+# Local secrets — never commit
 .env
+.env.local
+.env.production
+.env.development
+# Allow committing a template (do not put real keys in .env.example)
 .env.*
+!.env.example

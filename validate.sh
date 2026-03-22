@@ -19,7 +19,7 @@ check() {
 check "Ollama API" curl -sf http://127.0.0.1:11434/api/tags >/dev/null
 check "Docker daemon" sh -c 'command -v docker >/dev/null && docker info >/dev/null'
 check "Open WebUI port 3000" curl -sf -o /dev/null http://127.0.0.1:3000
-check "luxops model" sh -c 'ollama list 2>/dev/null | grep -q luxops'
+check "luxops model" sh -c 'curl -sf http://127.0.0.1:11434/api/tags | grep -q luxops'
 check "ask script + jq" sh -c 'command -v jq >/dev/null && test -x "${ROOT}/scripts/ask"'
 
 if [[ "$FAIL" -eq 0 ]]; then

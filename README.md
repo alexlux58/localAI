@@ -10,33 +10,50 @@ Local AI stack for network, systems, security, DevOps, and coding on macOS (Appl
 
 ## Quick start
 
-1. Install [Homebrew](https://brew.sh), [Ollama](https://ollama.com), and [Docker Desktop](https://www.docker.com/products/docker-desktop/) (for Open WebUI).
+1. Install [Homebrew](https://brew.sh), [Ollama](https://ollama.com) (the **macOS app** is enough for `./start.sh`), and [Docker Desktop](https://www.docker.com/products/docker-desktop/) (for Open WebUI). For `./setup-models.sh` you need the **`ollama` CLI** on your PATH (same install page, or `brew install ollama`, or `curl -fsSL https://ollama.com/install.sh | sh`).
 
 2. From this directory:
 
    ```bash
-   chmod +x start.sh stop.sh setup-models.sh validate.sh scripts/ask
+   chmod +x start.sh stop.sh setup-models.sh validate.sh scripts/ask scripts/kb-sync.sh scripts/install-kb-launchagent.sh
    ./start.sh
+   ```
+
+3. **Install LLMs (required).** Ollama ships with **no models** until you pull them — Open WebUI will show an **empty model list** until this finishes:
+
+   ```bash
    ./setup-models.sh
    ```
 
-3. Open [http://localhost:3000](http://localhost:3000), create the first admin user, set **Admin → Settings → Documents** embedding model to `embeddinggemma`, upload files from `knowledge/`.
+   This needs the **`ollama` CLI** on your `PATH` (see [Ollama download](https://ollama.com/download)) and downloads several gigabytes. Verify with `ollama list` (you should see `qwen3:8b`, `qwen2.5-coder:7b`, `embeddinggemma`, and `luxops`).
 
-4. Install the **Continue** extension and point it at the bundled `continue/config.yaml` (copy to `~/.continue/config.yaml`).
+4. Open [http://localhost:3000](http://localhost:3000), create the first admin user, set **Admin → Settings → Documents** embedding model to `embeddinggemma`, upload files from `knowledge/`.
+
+5. Install the **Continue** extension and point it at the bundled `continue/config.yaml` (copy to `~/.continue/config.yaml`).
+
+### Open WebUI still shows no models?
+
+- Confirm Ollama has models: `curl -s http://127.0.0.1:11434/api/tags | jq .` (or run `ollama list`).
+- In Open WebUI: **Admin panel → Settings → Connections** (or **External APIs**) and ensure the Ollama URL is **`http://host.docker.internal:11434`** (this repo sets it via Docker; override only if you changed networking).
+- Restart Open WebUI after `./setup-models.sh`: `./stop.sh && ./start.sh`.
 
 ## Scripts
 
 | Script | Purpose |
 |--------|---------|
-| `./start.sh` | Ensure Ollama is up, then `docker compose up -d` for Open WebUI |
+| `./start.sh` | Ensure Ollama is up, then `docker compose up -d` for Open WebUI. On macOS, if Ollama is missing, offers to run the [official installer](https://ollama.com/install.sh). Non-interactive: `LUXOPS_AUTO_INSTALL_OLLAMA=1 ./start.sh` |
 | `./stop.sh` | `docker compose down` for Open WebUI; leaves Ollama running |
 | `./stop.sh --ollama` | Also quit Ollama.app / stop `ollama serve` |
 | `./setup-models.sh` | `ollama pull` + `ollama create luxops` from `Modelfile` |
 | `./validate.sh` | Curl/checks for API, UI, and `luxops` model |
+| `./scripts/kb-sync.sh` | Refresh `knowledge/ingested/` from RSS, NVD, and configured URLs |
+| `./scripts/install-kb-launchagent.sh` | Install LaunchAgent for 00:00 and 12:00 sync |
 
 ## Project layout
 
 - `knowledge/` — runbooks and docs for RAG (sanitize secrets before upload)
+- `knowledge/ingested/` — auto-generated snapshots from `kb-sync.sh` (gitignored except `.gitkeep`)
+- `config/knowledge_sources.yaml` — feeds, NVD options, and download URLs for the sync job
 - `prompts/` — reusable prompt templates
 - `scripts/ask` — CLI: `scripts/ask 'your question'` (needs `jq`, model `luxops`)
 - `scripts/api/local_llm.py` — Python client (`pip install -r scripts/api/requirements.txt`)
@@ -50,8 +67,69 @@ pip install -r scripts/api/requirements.txt
 python scripts/api/local_llm.py "Summarize a secure nginx TLS config."
 ```
 
+## Access from your LAN (same Wi‑Fi / subnet)
+
+Open WebUI listens on **all interfaces** (`0.0.0.0:3000`). Other devices can use:
+
+`http://<your-mac-lan-ip>:3000` (check **System Settings → Network**; DHCP may change it).
+
+1. **Tell Open WebUI its public URL** (avoids broken links / WebSockets for LAN clients):
+
+   ```bash
+   cp .env.example .env
+   # Edit WEBUI_URL to match your Mac’s LAN IP and port
+   ./stop.sh && ./start.sh
+   ```
+
+2. **macOS firewall**: **System Settings → Network → Firewall → Options** and allow **incoming** connections for **Docker Desktop** (or temporarily disable the firewall to test).
+
+3. **Security on a LAN**: anyone who can reach port 3000 can use the UI. In Open WebUI, use **Admin → Settings** to **turn off public signup**, use strong passwords, and treat this like internal tooling—not internet-facing.
+
+Ollama stays on **localhost**; only this Mac’s Open WebUI talks to it via `host.docker.internal`. You do **not** need to expose port 11434 to the LAN.
+
+## Auto-growing knowledge base (RSS, CVEs, downloads)
+
+Open WebUI does **not** automatically read new files from disk; it uses what you **upload** or attach to collections. This repo includes a **refresh job** that writes markdown/text under `knowledge/ingested/` so you can **re-upload** that folder (or sync into a mounted volume later).
+
+**What it does (by design)**
+
+- **RSS / Atom** — fetches headlines and summaries from feeds you list in `config/knowledge_sources.yaml` (respect each publisher’s terms; no generic HTML scraping).
+- **CVEs** — pulls recent entries from the **[NIST NVD JSON API](https://nvd.nist.gov/developers/start-ups)** (set `NVD_API_KEY` in `.env` for higher rate limits; [request a key](https://nvd.nist.gov/developers/request-an-api-key)).
+- **URLs** — downloads **explicit** `https://` links (e.g. `raw.githubusercontent.com/...`) you add under `url_downloads` — safe extensions only (`.md`, `.txt`, `.yaml`, `.json`, …).
+
+**Run once**
+
+```bash
+chmod +x scripts/kb-sync.sh scripts/install-kb-launchagent.sh
+./scripts/kb-sync.sh          # add -v for debug
+```
+
+**Schedule twice daily (12:00 and 00:00) — macOS LaunchAgent (recommended)**
+
+```bash
+./scripts/install-kb-launchagent.sh
+# Logs: ~/Library/Logs/luxops-kb-sync.log
+```
+
+**Schedule with cron (alternative)**
+
+```cron
+0 0,12 * * * /Users/alexlux/Desktop/LocalAI/scripts/kb-sync.sh >>$HOME/Library/Logs/luxops-kb-sync.log 2>&1
+```
+
+**After each run:** in Open WebUI, add or refresh your **Knowledge / Documents** from `knowledge/ingested/` (or your own mirror path). For “fresher” answers, re-embed or replace the collection when you add large batches.
+
+**Other APIs you can add later** (not wired in yet): [CISA Known Exploited Vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog) (CSV/JSON), vendor security RSS feeds, [MITRE ATT&CK](https://attack.mitre.org/) (STIX — heavier to parse).
+
 ## Security notes
 
 - Keep Ollama on localhost unless you intend LAN exposure.
 - Do not expose port 3000 to the internet without auth hardening.
 - Strip secrets from anything you upload to the knowledge base.
+
+### Public GitHub repo checklist
+
+- **Never commit** `.env` (gitignored). Only **`.env.example`** should be in git, with **no real keys** (NVD key, passwords, tokens).
+- **`knowledge/`** — anything you add (runbooks, exports) may contain secrets; review before `git add`. **`knowledge/ingested/`** is gitignored (generated snapshots).
+- **Git history** — if you ever committed a secret, rotating the credential is not enough; purge history or treat the secret as burned. Check: `git log --all --full-history -- .env`
+- **This repo** ships only localhost URLs and placeholders; scraped CVE/RSS text in `ingested/` is local-only unless you force-add it.

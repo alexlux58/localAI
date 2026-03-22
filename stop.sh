@@ -9,7 +9,7 @@ log() { printf '[luxops] %s\n' "$*"; }
 stop_webui() {
   if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
     log "Stopping Open WebUI…"
-    docker compose -f "${ROOT}/docker/docker-compose.yml" down
+    ( cd "${ROOT}" && docker compose -f docker/docker-compose.yml down )
   else
     log "Docker not available; skipping Open WebUI stop (compose down)."
   fi

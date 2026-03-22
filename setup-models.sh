@@ -4,8 +4,25 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-if ! command -v ollama >/dev/null 2>&1; then
-  echo "Install Ollama first: https://ollama.com" >&2
+ollama_bin() {
+  if command -v ollama >/dev/null 2>&1; then
+    command -v ollama
+    return 0
+  fi
+  local p
+  for p in /opt/homebrew/bin/ollama /usr/local/bin/ollama; do
+    if [[ -x "$p" ]]; then
+      printf '%s\n' "$p"
+      return 0
+    fi
+  done
+  return 1
+}
+
+OLLAMA="$(ollama_bin || true)"
+if [[ -z "${OLLAMA}" ]]; then
+  echo "The ollama CLI is not on your PATH. ./start.sh can use Ollama.app, but pulls require the CLI." >&2
+  echo "Fix: curl -fsSL https://ollama.com/install.sh | sh   or add Homebrew's ollama to PATH." >&2
   exit 1
 fi
 
@@ -15,12 +32,12 @@ if ! curl -sf http://127.0.0.1:11434/api/tags >/dev/null; then
 fi
 
 echo "Pulling models (this may take a while)…"
-ollama pull qwen3:8b
-ollama pull qwen2.5-coder:7b
-ollama pull embeddinggemma
+"${OLLAMA}" pull qwen3:8b
+"${OLLAMA}" pull qwen2.5-coder:7b
+"${OLLAMA}" pull embeddinggemma
 
 echo "Building custom model luxops…"
-ollama create luxops -f "${ROOT}/Modelfile"
+"${OLLAMA}" create luxops -f "${ROOT}/Modelfile"
 
-echo "Done. ollama list:"
-ollama list
+echo "Done. Installed models:"
+"${OLLAMA}" list
