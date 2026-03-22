@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+PROMPT="${*:-}"
+if [[ -z "$PROMPT" ]]; then
+  echo "Usage: ask 'your prompt here'" >&2
+  exit 1
+fi
+
+curl -s http://localhost:11434/api/generate \
+  -d "$(jq -n --arg model "luxops" --arg prompt "$PROMPT" '{model:$model,prompt:$prompt,stream:false}')" \
+  | jq -r '.response'

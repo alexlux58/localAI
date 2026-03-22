@@ -1,0 +1,43 @@
+# Copy to ~/.continue/config.yaml (or merge with your existing Continue config)
+name: LuxOps Continue
+version: 1.0.0
+schema: v1
+
+models:
+  - name: LuxOps Chat
+    provider: ollama
+    model: luxops
+    apiBase: http://localhost:11434
+    roles:
+      - chat
+      - edit
+      - apply
+    defaultCompletionOptions:
+      contextLength: 8192
+      maxTokens: 1200
+      temperature: 0.2
+
+  - name: Local Coder
+    provider: ollama
+    model: qwen2.5-coder:7b
+    apiBase: http://localhost:11434
+    roles:
+      - chat
+      - edit
+      - apply
+      - autocomplete
+    defaultCompletionOptions:
+      contextLength: 8192
+      maxTokens: 1200
+      temperature: 0.1
+
+rules:
+  - Use secure defaults.
+  - Prefer concise, copy/paste-ready commands.
+  - For Terraform, include variables and outputs.
+  - For shell commands, explain destructive risks.
+  - For networking, include validation steps.
+
+context:
+  - provider: code
+  - provider: docs
