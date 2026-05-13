@@ -15,7 +15,7 @@ Local AI stack for network, systems, security, DevOps, and coding on macOS (Appl
 2. From this directory:
 
    ```bash
-   chmod +x start.sh stop.sh setup-models.sh validate.sh scripts/ask scripts/kb-sync.sh scripts/install-kb-launchagent.sh
+   chmod +x start.sh stop.sh setup-models.sh validate.sh scripts/ask scripts/kb-sync.sh scripts/kb-sync-and-notify.sh scripts/install-kb-launchagent.sh
    ./start.sh
    ```
 
@@ -61,7 +61,8 @@ Your “AI” has **four** moving parts: **runtime**, **model files**, **chat UI
 | `./setup-models.sh` | `ollama pull` + `ollama create luxops` from `Modelfile` |
 | `./validate.sh` | Curl/checks for API, UI, and `luxops` model |
 | `./scripts/kb-sync.sh` | Refresh `knowledge/ingested/` from RSS, NVD, and configured URLs |
-| `./scripts/install-kb-launchagent.sh` | Install LaunchAgent for 00:00 and 12:00 sync |
+| `./scripts/kb-sync-and-notify.sh` | Same as `kb-sync.sh`, then optional **email** (Resend) or **Slack-style webhook** (see `.env.example`) |
+| `./scripts/install-kb-launchagent.sh` | **One-time:** install LaunchAgent for 00:00 and 12:00 — runs `kb-sync-and-notify.sh` |
 
 ## Project layout
 
@@ -111,25 +112,57 @@ Open WebUI does **not** automatically read new files from disk; it uses what you
 - **CVEs** — pulls recent entries from the **[NIST NVD JSON API](https://nvd.nist.gov/developers/start-ups)** (set `NVD_API_KEY` in `.env` for higher rate limits; [request a key](https://nvd.nist.gov/developers/request-an-api-key)).
 - **URLs** — downloads **explicit** `https://` links (e.g. `raw.githubusercontent.com/...`) you add under `url_downloads` — safe extensions only (`.md`, `.txt`, `.yaml`, `.json`, …).
 
-**Run once**
+**Is cron / LaunchAgent already running?** **No.** Nothing is scheduled until **you** run `./scripts/install-kb-launchagent.sh` **or** add a **crontab** line yourself. The repo only ships the scripts.
+
+**Run once (no email)**
 
 ```bash
-chmod +x scripts/kb-sync.sh scripts/install-kb-launchagent.sh
+chmod +x scripts/kb-sync.sh scripts/kb-sync-and-notify.sh scripts/install-kb-launchagent.sh
 ./scripts/kb-sync.sh          # add -v for debug
+```
+
+**Email (or Slack) after each scheduled run**
+
+1. Copy `.env.example` → `.env` and set one of:
+   - **Resend:** `RESEND_API_KEY`, `KB_NOTIFY_TO`, and usually `KB_NOTIFY_FROM` (see [Resend](https://resend.com) — test with `LuxOps <onboarding@resend.dev>`).
+   - **Several inboxes:** comma-separated `KB_NOTIFY_TO` — **only works after you [verify a domain](https://resend.com/domains)** and set `KB_NOTIFY_FROM` to an address on that domain. With the default test sender `onboarding@resend.dev`, Resend **only allows your Resend signup email** as the recipient (you’ll see a 403 with that explanation if you add anyone else).
+   - **Slack-style webhook:** `KB_NOTIFY_WEBHOOK_URL` (incoming webhook; body uses a `text` field).
+
+2. **Test email only** (no RSS/CVE download — fast check that Resend + addresses work):
+
+```bash
+./scripts/kb-sync-and-notify.sh --test-notify
+```
+
+You should get a message with subject **`LuxOps notification test`**. Real runs use **`LuxOps knowledge sync — OK`** or **`FAILED`**, with the full sync log in the body.
+
+If Resend returns **403**, read the JSON `message`. The usual case with `onboarding@resend.dev` is: **you can only send to the email address tied to your Resend account** until you verify a domain and change `from` to `something@yourdomain.com`. Resend also requires a **`User-Agent`** on API calls; this script sets one automatically.
+
+3. Full sync + notify:
+
+```bash
+./scripts/kb-sync-and-notify.sh
 ```
 
 **Schedule twice daily (12:00 and 00:00) — macOS LaunchAgent (recommended)**
 
 ```bash
 ./scripts/install-kb-launchagent.sh
+# Runs: scripts/kb-sync-and-notify.sh
 # Logs: ~/Library/Logs/luxops-kb-sync.log
 ```
 
+Re-run the installer after `git pull` if the plist template changes.
+
 **Schedule with cron (alternative)**
 
+Use the **same** script so email/webhook still fires (adjust the path to your clone):
+
 ```cron
-0 0,12 * * * /Users/alexlux/Desktop/LocalAI/scripts/kb-sync.sh >>$HOME/Library/Logs/luxops-kb-sync.log 2>&1
+0 0,12 * * * /Users/alexlux/Desktop/LocalAI/scripts/kb-sync-and-notify.sh >>$HOME/Library/Logs/luxops-kb-sync.log 2>&1
 ```
+
+`cron` does not load `.env` automatically; this script `source`s `${REPO}/.env` itself when it runs.
 
 **After each run:** in Open WebUI, add or refresh your **Knowledge / Documents** from `knowledge/ingested/` (or your own mirror path). For “fresher” answers, re-embed or replace the collection when you add large batches.
 

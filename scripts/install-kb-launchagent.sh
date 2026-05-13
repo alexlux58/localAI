@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install LaunchAgent: runs kb-sync.sh daily at 00:00 and 12:00 local time.
+# Install LaunchAgent: runs kb-sync-and-notify.sh daily at 00:00 and 12:00 local time.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

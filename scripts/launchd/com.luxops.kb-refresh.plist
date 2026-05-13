@@ -7,7 +7,7 @@
 	<key>ProgramArguments</key>
 	<array>
 		<string>/bin/bash</string>
-		<string>LUXOPS_ROOT_REPLACE/scripts/kb-sync.sh</string>
+		<string>LUXOPS_ROOT_REPLACE/scripts/kb-sync-and-notify.sh</string>
 	</array>
 	<key>WorkingDirectory</key>
 	<string>LUXOPS_ROOT_REPLACE</string>
